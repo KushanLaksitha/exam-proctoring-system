@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - {{ exam.title }}{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.3.0/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">
+    <i class="fas fa-chart-line"></i> Exam Analytics: {{ exam.title }}
+</h2>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <h5>Total Attempts</h5>
+                <h2>{{ results|length }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <h5>Pass Rate</h5>
+                <h2>{{ ((pass_count / results|length * 100) if results|length > 0 else 0)|round(1) }}%</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <h5>Average Score</h5>
+                <h2>{{ avg_score }}%</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark">
+            <div class="card-body text-center">
+                <h5>Highest Score</h5>
+                <h2>{{ max_score }}%</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Score Distribution</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="scoreDistribution"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">Pass/Fail Ratio</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="passFailChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Results Table -->
+<div class="card shadow">
+    <div class="card-header bg-info text-white">
+        <h5 class="mb-0"><i class="fas fa-table"></i> All Submissions</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Student</th>
+                        <th>Score</th>
+                        <th>Percentage</th>
+                        <th>Time Taken</th>
+                        <th>Proctor Alerts</th>
+                        <th>Submitted</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for result in results %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ result.student.full_name }}</td>
+                        <td>{{ result.score }}/{{ result.total_marks }}</td>
+                        <td>
+                            <span class="badge bg-{% if result.percentage >= 75 %}success{% elif result.percentage >= 50 %}warning{% else %}danger{% endif %}">
+                                {{ result.percentage|round(2) }}%
+                            </span>
+                        </td>
+                        <td>{{ result.time_taken|format_time }}</td>
+                        <td>
+                            {% if result.proctor_alerts > 0 %}
+                            <span class="badge bg-warning">{{ result.proctor_alerts }}</span>
+                            {% else %}
+                            <span class="badge bg-success">0</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ result.end_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <a href="{{ url_for('exam.view_result', result_id=result.id) }}" 
+                               class="btn btn-sm btn-info">
+                                <i class="fas fa-eye"></i> View
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="mt-3">
+    <a href="{{ url_for('instructor.instructor_dashboard') }}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back to Dashboard
+    </a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Score Distribution Chart
+const scores = [{% for result in results %}{{ result.percentage }}{% if not loop.last %},{% endif %}{% endfor %}];
+const ranges = ['0-25%', '26-50%', '51-75%', '76-100%'];
+const counts = [0, 0, 0, 0];
+
+scores.forEach(score => {
+    if (score <= 25) counts[0]++;
+    else if (score <= 50) counts[1]++;
+    else if (score <= 75) counts[2]++;
+    else counts[3]++;
+});
+
+const ctx1 = document.getElementById('scoreDistribution');
+new Chart(ctx1, {
+    type: 'bar',
+    data: {
+        labels: ranges,
+        datasets: [{
+            label: 'Number of Students',
+            data: counts,
+            backgroundColor: ['#dc3545', '#fd7e14', '#ffc107', '#28a745']
+        }]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    stepSize: 1
+                }
+            }
+        }
+    }
+});
+
+// Pass/Fail Chart
+const ctx2 = document.getElementById('passFailChart');
+new Chart(ctx2, {
+    type: 'pie',
+    data: {
+        labels: ['Pass', 'Fail'],
+        datasets: [{
+            data: [{{ pass_count }}, {{ fail_count }}],
+            backgroundColor: ['#28a745', '#dc3545']
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

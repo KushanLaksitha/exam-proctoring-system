@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">
+    <i class="fas fa-tachometer-alt"></i> Student Dashboard
+</h2>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-book"></i> Available Exams</h5>
+                <h2>{{ available_exams|length }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-check-circle"></i> Completed Exams</h5>
+                <h2>{{ total_exams }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-chart-line"></i> Average Score</h5>
+                <h2>{{ avg_score }}%</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- In-Progress Exams -->
+{% if in_progress_results %}
+<div class="alert alert-warning">
+    <h5><i class="fas fa-exclamation-triangle"></i> Resume Incomplete Exams</h5>
+    {% for result in in_progress_results %}
+    <p>
+        <strong>{{ result.exam.title }}</strong> - Started: {{ result.start_time.strftime('%Y-%m-%d %H:%M') }}
+        <a href="{{ url_for('exam.take_exam', exam_id=result.exam_id, result_id=result.id) }}" 
+           class="btn btn-sm btn-warning">Resume</a>
+    </p>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Available Exams -->
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="fas fa-clipboard-list"></i> Available Exams</h5>
+    </div>
+    <div class="card-body">
+        {% if available_exams %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Duration</th>
+                        <th>Total Marks</th>
+                        <th>Attempts</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for exam in available_exams %}
+                    <tr>
+                        <td>
+                            <strong>{{ exam.title }}</strong><br>
+                            <small class="text-muted">{{ exam.description|truncate(50) }}</small>
+                        </td>
+                        <td>{{ exam.duration }} min</td>
+                        <td>{{ exam.total_marks }}</td>
+                        <td>
+                            {% set attempts = exam.results.filter_by(user_id=current_user.id).count() %}
+                            {{ attempts }}/{{ exam.max_attempts }}
+                        </td>
+                        <td>
+                            {% set can_attempt = exam.results.filter_by(user_id=current_user.id).count() < exam.max_attempts %}
+                            {% if can_attempt %}
+                            <a href="{{ url_for('exam.start_exam', exam_id=exam.id) }}" 
+                               class="btn btn-sm btn-success">
+                                <i class="fas fa-play"></i> Start Exam
+                            </a>
+                            {% else %}
+                            <span class="badge bg-secondary">Max attempts reached</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted text-center py-4">No exams available at the moment.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Recent Results -->
+<div class="card">
+    <div class="card-header bg-success text-white">
+        <h5 class="mb-0"><i class="fas fa-trophy"></i> Recent Results</h5>
+    </div>
+    <div class="card-body">
+        {% if completed_results %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Exam</th>
+                        <th>Score</th>
+                        <th>Percentage</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for result in completed_results %}
+                    <tr>
+                        <td>{{ result.exam.title }}</td>
+                        <td>{{ result.score }}/{{ result.total_marks }}</td>
+                        <td>
+                            <span class="badge bg-{% if result.percentage >= 75 %}success{% elif result.percentage >= 50 %}warning{% else %}danger{% endif %}">
+                                {{ result.percentage|round(2) }}%
+                            </span>
+                        </td>
+                        <td>{{ result.end_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <a href="{{ url_for('exam.view_result', result_id=result.id) }}" 
+                               class="btn btn-sm btn-info">
+                                <i class="fas fa-eye"></i> View
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted text-center py-4">No completed exams yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

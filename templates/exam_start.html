@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Start Exam - {{ exam.title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="fas fa-clipboard-check"></i> {{ exam.title }}</h4>
+            </div>
+            <div class="card-body">
+                <div class="exam-info mb-4">
+                    <h5>Exam Instructions</h5>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item"><i class="fas fa-clock text-warning"></i> <strong>Duration:</strong> {{ exam.duration }} minutes</li>
+                        <li class="list-group-item"><i class="fas fa-star text-info"></i> <strong>Total Marks:</strong> {{ exam.total_marks }}</li>
+                        <li class="list-group-item"><i class="fas fa-check-circle text-success"></i> <strong>Passing Marks:</strong> {{ exam.passing_marks }}</li>
+                        <li class="list-group-item"><i class="fas fa-redo text-secondary"></i> <strong>Max Attempts:</strong> {{ exam.max_attempts }}</li>
+                    </ul>
+                </div>
+                
+                <div class="alert alert-info">
+                    <h5><i class="fas fa-info-circle"></i> Important Guidelines:</h5>
+                    <ul>
+                        <li>Read each question carefully before answering</li>
+                        <li>You cannot pause or resume the exam once started</li>
+                        <li>Do not switch tabs or windows during the exam</li>
+                        {% if exam.proctoring_enabled %}
+                        <li><strong>Webcam proctoring is enabled</strong> - ensure your face is visible</li>
+                        {% endif %}
+                        <li>The exam will auto-submit when time expires</li>
+                        <li>Make sure you have a stable internet connection</li>
+                    </ul>
+                </div>
+                
+                {% if exam.proctoring_enabled %}
+                <div class="card mb-4">
+                    <div class="card-header bg-warning">
+                        <h5 class="mb-0"><i class="fas fa-video"></i> Webcam Verification</h5>
+                    </div>
+                    <div class="card-body text-center">
+                        <video id="webcam" width="400" height="300" autoplay class="border rounded"></video>
+                        <canvas id="snapshot" style="display: none;"></canvas>
+                        <div class="mt-3">
+                            <button type="button" id="verify-webcam" class="btn btn-warning">
+                                <i class="fas fa-camera"></i> Verify Webcam
+                            </button>
+                            <p id="webcam-status" class="mt-2"></p>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <form method="POST" id="start-exam-form">
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="agree-terms" required>
+                        <label class="form-check-label" for="agree-terms">
+                            I have read and understood all the instructions and agree to follow exam rules
+                        </label>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success btn-lg w-100" id="start-btn" {% if exam.proctoring_enabled %}disabled{% endif %}>
+                        <i class="fas fa-play-circle"></i> Start Exam
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if exam.proctoring_enabled %}
+<script src="{{ url_for('static', filename='js/webcam.js') }}"></script>
+<script>
+let webcamVerified = false;
+
+document.getElementById('verify-webcam').addEventListener('click', function() {
+    verifyWebcam(function(success) {
+        if (success) {
+            webcamVerified = true;
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('webcam-status').innerHTML = 
+                '<span class="text-success"><i class="fas fa-check-circle"></i> Webcam verified successfully!</span>';
+        } else {
+            document.getElementById('webcam-status').innerHTML = 
+                '<span class="text-danger"><i class="fas fa-times-circle"></i> Webcam verification failed. Please try again.</span>';
+        }
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

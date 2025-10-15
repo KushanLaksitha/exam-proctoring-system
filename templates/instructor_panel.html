@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}Instructor Dashboard{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">
+    <i class="fas fa-chalkboard-teacher"></i> Instructor Dashboard
+</h2>
+
+<!-- Statistics -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h5><i class="fas fa-clipboard-list"></i> Total Exams</h5>
+                <h2>{{ total_exams }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <h5><i class="fas fa-check-circle"></i> Active Exams</h5>
+                <h2>{{ active_exams }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <h5><i class="fas fa-users"></i> Total Attempts</h5>
+                <h2>{{ total_attempts }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body">
+                <h5><i class="fas fa-chart-line"></i> Avg Score</h5>
+                <h2>--</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="mb-4">
+    <a href="{{ url_for('instructor.create_exam') }}" class="btn btn-primary btn-lg">
+        <i class="fas fa-plus-circle"></i> Create New Exam
+    </a>
+</div>
+
+<!-- My Exams -->
+<div class="card shadow mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="fas fa-clipboard-list"></i> My Exams</h5>
+    </div>
+    <div class="card-body">
+        {% if exams %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Duration</th>
+                        <th>Marks</th>
+                        <th>Questions</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for exam in exams %}
+                    <tr>
+                        <td>
+                            <strong>{{ exam.title }}</strong><br>
+                            <small class="text-muted">{{ exam.description|truncate(40) }}</small>
+                        </td>
+                        <td>{{ exam.duration }} min</td>
+                        <td>{{ exam.total_marks }}</td>
+                        <td>{{ exam.questions.count() }}</td>
+                        <td>
+                            {% if exam.is_active %}
+                            <span class="badge bg-success">Active</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ exam.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('instructor.add_questions', exam_id=exam.id) }}" 
+                                   class="btn btn-info" title="Manage Questions">
+                                    <i class="fas fa-question-circle"></i>
+                                </a>
+                                <a href="{{ url_for('instructor.assign_exam', exam_id=exam.id) }}" 
+                                   class="btn btn-warning" title="Assign to Students">
+                                    <i class="fas fa-user-plus"></i>
+                                </a>
+                                <a href="{{ url_for('instructor.exam_analytics', exam_id=exam.id) }}" 
+                                   class="btn btn-success" title="View Analytics">
+                                    <i class="fas fa-chart-bar"></i>
+                                </a>
+                                <button class="btn btn-danger delete-exam" data-exam-id="{{ exam.id }}" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-center text-muted py-4">No exams created yet. Create your first exam!</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Recent Results -->
+<div class="card shadow">
+    <div class="card-header bg-success text-white">
+        <h5 class="mb-0"><i class="fas fa-trophy"></i> Recent Submissions</h5>
+    </div>
+    <div class="card-body">
+        {% if recent_results %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Exam</th>
+                        <th>Score</th>
+                        <th>Percentage</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for result in recent_results %}
+                    <tr>
+                        <td>{{ result.student.full_name }}</td>
+                        <td>{{ result.exam.title }}</td>
+                        <td>{{ result.score }}/{{ result.total_marks }}</td>
+                        <td>
+                            <span class="badge bg-{% if result.percentage >= 75 %}success{% elif result.percentage >= 50 %}warning{% else %}danger{% endif %}">
+                                {{ result.percentage|round(2) }}%
+                            </span>
+                        </td>
+                        <td>{{ result.end_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <a href="{{ url_for('exam.view_result', result_id=result.id) }}" 
+                               class="btn btn-sm btn-info">
+                                <i class="fas fa-eye"></i> View
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-center text-muted py-4">No recent submissions.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Delete exam confirmation
+document.querySelectorAll('.delete-exam').forEach(btn => {
+    btn.addEventListener('click', function() {
+        if (confirm('Are you sure you want to delete this exam? This action cannot be undone.')) {
+            const examId = this.getAttribute('data-exam-id');
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/instructor/exam/${examId}/delete`;
+            document.body.appendChild(form);
+            form.submit();
+        }
+    });
+});
+</script>
+{% endblock %}

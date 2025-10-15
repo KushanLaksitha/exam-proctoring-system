@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}System Reports{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.3.0/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">
+    <i class="fas fa-chart-pie"></i> System Reports & Analytics
+</h2>
+
+<!-- Exam Performance -->
+<div class="card shadow mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Exam Performance Statistics</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Exam Title</th>
+                        <th>Total Attempts</th>
+                        <th>Average Score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for stat in exam_stats %}
+                    <tr>
+                        <td>{{ stat[0] }}</td>
+                        <td>{{ stat[1] }}</td>
+                        <td>
+                            <span class="badge bg-{% if stat[2] >= 75 %}success{% elif stat[2] >= 50 %}warning{% else %}danger{% endif %}">
+                                {{ stat[2]|round(2) if stat[2] else 0 }}%
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Top Students -->
+<div class="card shadow mb-4">
+    <div class="card-header bg-success text-white">
+        <h5 class="mb-0"><i class="fas fa-trophy"></i> Top Performing Students</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Student Name</th>
+                        <th>Username</th>
+                        <th>Exams Taken</th>
+                        <th>Average Score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in top_students %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ student[0] }}</td>
+                        <td>{{ student[1] }}</td>
+                        <td>{{ student[3] }}</td>
+                        <td>
+                            <div class="progress">
+                                <div class="progress-bar bg-success" role="progressbar" 
+                                     style="width: {{ student[2] }}%" 
+                                     aria-valuenow="{{ student[2] }}" aria-valuemin="0" aria-valuemax="100">
+                                    {{ student[2]|round(2) }}%
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Proctoring Alerts -->
+<div class="card shadow">
+    <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0"><i class="fas fa-exclamation-triangle"></i> Proctoring Alerts Summary</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <canvas id="alertChart"></canvas>
+            </div>
+            <div class="col-md-6">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Alert Type</th>
+                            <th>Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for alert in alert_summary %}
+                        <tr>
+                            <td>{{ alert[0]|replace('_', ' ')|title }}</td>
+                            <td><span class="badge bg-danger">{{ alert[1] }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Alert chart
+const ctx = document.getElementById('alertChart');
+new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+        labels: [{% for alert in alert_summary %}'{{ alert[0]|replace("_", " ")|title }}'{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [{
+            data: [{% for alert in alert_summary %}{{ alert[1] }}{% if not loop.last %},{% endif %}{% endfor %}],
+            backgroundColor: [
+                '#ff6384',
+                '#36a2eb',
+                '#ffce56',
+                '#4bc0c0',
+                '#9966ff'
+            ]
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            },
+            title: {
+                display: true,
+                text: 'Alert Distribution'
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

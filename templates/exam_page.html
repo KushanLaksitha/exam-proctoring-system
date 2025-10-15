@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}{{ exam.title }}{% endblock %}
+
+{% block content %}
+<!-- Timer Bar -->
+<div class="fixed-top bg-danger text-white p-2 mt-5" style="z-index: 1000;">
+    <div class="container-fluid d-flex justify-content-between align-items-center">
+        <div>
+            <i class="fas fa-clock"></i> <span id="timer"></span>
+        </div>
+        <div>
+            <strong>{{ exam.title }}</strong>
+        </div>
+        <div>
+            Question <span id="current-question"></span> of {{ questions|length }}
+        </div>
+    </div>
+</div>
+
+<div style="margin-top: 60px;">
+    <div class="row">
+        <!-- Question Panel -->
+        <div class="col-md-9">
+            <div class="card shadow">
+                <div class="card-body">
+                    {% for question in questions %}
+                    <div class="question-container" id="question-{{ loop.index }}" style="display: {% if loop.first %}block{% else %}none{% endif %};">
+                        <h5 class="mb-3">Question {{ loop.index }}</h5>
+                        <p class="lead">{{ question.question_text }}</p>
+                        
+                        {% if question.question_type == 'mcq' %}
+                        <div class="options">
+                            {% for option in ['option_a', 'option_b', 'option_c', 'option_d'] %}
+                            {% set opt_text = question[option] %}
+                            {% if opt_text %}
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" 
+                                       name="question_{{ question.id }}" 
+                                       id="q{{ question.id }}_{{ option }}" 
+                                       value="{{ option[-1].upper() }}"
+                                       {% if responses.get(question.id) == option[-1].upper() %}checked{% endif %}>
+                                <label class="form-check-label" for="q{{ question.id }}_{{ option }}">
+                                    {{ option[-1].upper() }}. {{ opt_text }}
+                                </label>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% elif question.question_type == 'true_false' %}
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" 
+                                   name="question_{{ question.id }}" value="True"
+                                   {% if responses.get(question.id) == 'True' %}checked{% endif %}>
+                            <label class="form-check-label">True</label>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" 
+                                   name="question_{{ question.id }}" value="False"
+                                   {% if responses.get(question.id) == 'False' %}checked{% endif %}>
+                            <label class="form-check-label">False</label>
+                        </div>
+                        {% else %}
+                        <textarea class="form-control" name="question_{{ question.id }}" 
+                                  rows="4" placeholder="Type your answer here...">{{ responses.get(question.id, '') }}</textarea>
+                        {% endif %}
+                        
+                        <input type="hidden" class="question-id" value="{{ question.id }}">
+                        <input type="hidden" class="question-index" value="{{ loop.index }}">
+                    </div>
+                    {% endfor %}
+                    
+                    <!-- Navigation -->
+                    <div class="mt-4 d-flex justify-content-between">
+                        <button type="button" class="btn btn-secondary" id="prev-btn">
+                            <i class="fas fa-arrow-left"></i> Previous
+                        </button>
+                        <button type="button" class="btn btn-primary" id="next-btn">
+                            Next <i class="fas fa-arrow-right"></i>
+                        </button>
+                        <button type="button" class="btn btn-success" id="submit-btn" style="display: none;">
+                            <i class="fas fa-check"></i> Submit Exam
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Question Navigator Sidebar -->
+        <div class="col-md-3">
+            <div class="card shadow sticky-top" style="top: 80px;">
+                <div class="card-header bg-info text-white">
+                    <h6 class="mb-0"><i class="fas fa-list"></i> Question Navigator</h6>
+                </div>
+                <div class="card-body">
+                    <div class="question-grid">
+                        {% for question in questions %}
+                        <button type="button" class="btn btn-sm btn-outline-primary m-1 question-nav-btn" 
+                                data-question="{{ loop.index }}" id="nav-{{ loop.index }}">
+                            {{ loop.index }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                    <hr>
+                    <div class="legend">
+                        <small>
+                            <span class="badge bg-success">■</span> Answered<br>
+                            <span class="badge bg-primary">■</span> Current<br>
+                            <span class="badge bg-secondary">■</span> Not Answered
+                        </small>
+                    </div>
+                    <hr>
+                    <button type="button" class="btn btn-danger btn-sm w-100" id="final-submit">
+                        <i class="fas fa-paper-plane"></i> Submit Exam
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Webcam Monitor (if proctoring enabled) -->
+            {% if exam.proctoring_enabled %}
+            <div class="card shadow mt-3">
+                <div class="card-body text-center">
+                    <video id="proctor-webcam" width="200" height="150" autoplay class="border rounded"></video>
+                    <canvas id="proctor-canvas" style="display: none;"></canvas>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Submit Confirmation Modal -->
+<div class="modal fade" id="submitModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title"><i class="fas fa-exclamation-triangle"></i> Confirm Submission</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to submit the exam?</p>
+                <p><strong>Total Questions:</strong> {{ questions|length }}</p>
+                <p><strong>Answered:</strong> <span id="answered-count">0</span></p>
+                <p><strong>Unanswered:</strong> <span id="unanswered-count">{{ questions|length }}</span></p>
+                <p class="text-danger"><strong>You cannot change your answers after submission!</strong></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" action="{{ url_for('exam.submit_exam', exam_id=exam.id, result_id=result.id) }}">
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-check"></i> Yes, Submit
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Data -->
+<input type="hidden" id="result-id" value="{{ result.id }}">
+<input type="hidden" id="exam-id" value="{{ exam.id }}">
+<input type="hidden" id="remaining-seconds" value="{{ remaining_seconds }}">
+<input type="hidden" id="proctoring-enabled" value="{{ exam.proctoring_enabled }}">
+<input type="hidden" id="total-questions" value="{{ questions|length }}">
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/exam.js') }}"></script>
+{% if exam.proctoring_enabled %}
+<script src="{{ url_for('static', filename='js/webcam.js') }}"></script>
+{% endif %}
+{% endblock %}
